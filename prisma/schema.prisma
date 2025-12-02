@@ -1,0 +1,86 @@
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+export const schema = `
+  datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+  }
+
+  generator client {
+    provider = "prisma-client-js"
+  }
+
+  model User {
+    id        String   @id @default(uuid())
+    email     String   @unique
+    name      String?
+    habits    Habit[]
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+  }
+
+  model Habit {
+    id          String   @id @default(uuid())
+    title       String
+    description String?
+    userId      String
+    user        User     @relation(fields: [userId], references: [id])
+    logs        HabitLog[]
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+  }
+
+  model HabitLog {
+    id        String   @id @default(uuid())
+    habitId   String
+    habit     Habit    @relation(fields: [habitId], references: [id])
+    date      DateTime
+    status    String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+  }
+`;
+
+import { NextPage } from 'next';
+import { useState } from 'react';
+import { Calendar } from 'lucide-react';
+import { PrismaClient, User, Habit, HabitLog } from '@prisma/client';
+import 'tailwindcss/tailwind.css';
+
+const prisma = new PrismaClient();
+
+const Dashboard: NextPage = () => {
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+
+  const fetchUserData = async () => {
+    const userData = await prisma.user.findUnique({
+      where: { email: 'user@example.com' },
+      include: { habits: { include: { logs: true } } },
+    });
+    setUser(userData);
+    setHabits(userData?.habits || []);
+  };
+
+  return (
+    <div className="p-4">
+      <h1 className="text-2xl font-bold">Dashboard</h1>
+      <div className="mt-4">
+        {habits.map((habit) => (
+          <div key={habit.id} className="p-4 border rounded-lg shadow-md mb-4">
+            <h2 className="text-xl font-semibold">{habit.title}</h2>
+            <p>{habit.description}</p>
+            <div className="flex items-center mt-2">
+              <Calendar className="w-5 h-5 mr-2" />
+              <span>{new Date(habit.createdAt).toLocaleDateString()}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default Dashboard;
